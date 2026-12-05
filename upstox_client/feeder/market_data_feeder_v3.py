@@ -2,7 +2,6 @@ import websocket
 import json
 import uuid
 import threading
-import ssl
 from .feeder import Feeder
 
 
@@ -36,10 +35,6 @@ class MarketDataFeederV3(Feeder):
         if self.ws and self.ws.sock:
             return
 
-        sslopt = {
-            "cert_reqs": ssl.CERT_NONE,
-            "check_hostname": False,
-        }
         ws_url = "wss://api.upstox.com/v3/feed/market-data-feed"
         headers = {'Authorization': self.api_client.configuration.auth_settings().get("OAUTH2")[
             "value"]}
@@ -50,8 +45,7 @@ class MarketDataFeederV3(Feeder):
                                          on_error=self.on_error,
                                          on_close=self.on_close)
 
-        threading.Thread(target=self.ws.run_forever,
-                         kwargs={"sslopt": sslopt}).start()
+        threading.Thread(target=self.ws.run_forever).start()
 
     def subscribe(self, instrumentKeys, mode=None):
         if self.ws and self.ws.sock:
