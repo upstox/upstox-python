@@ -8,6 +8,7 @@ message LTPC {
   int64 ltq = 3;
   double cp = 4;
   google.protobuf.DoubleValue iep = 5;
+  google.protobuf.DoubleValue ctsVwap = 6; // CTS VWAP for expiry settlement (EQ/INDEX only); unset until published
 }
 
 message MarketLevel {
@@ -125,6 +126,7 @@ message MarketInfo {
   map<string, MarketStatus> segmentStatus = 1;
   map<string, StatusInfo> casMarketStatus = 2;
   map<string, StatusInfo> preOpenSessionStatus = 3;
+  map<string, StatusInfo> expiringIndexStatus = 4; // NSE_FO/BSE_FO on index-expiry days, 15:30-15:45 only
 }
 
 message FeedResponse{
