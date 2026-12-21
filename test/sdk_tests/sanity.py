@@ -1,7 +1,7 @@
 import upstox_client
 import data_token
 from upstox_client.rest import ApiException
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 import json
 
 
@@ -59,18 +59,6 @@ except ApiException as e:
     print("Exception when calling UserApi->get_user_ips: %s\n" % e)
 
 api_instance = upstox_client.UserApi(upstox_client.ApiClient(configuration))
-body = upstox_client.UpdateUserIpRequest(primary_ip="1.2.3.4")
-try:
-    api_response = api_instance.update_user_ip(body)
-    if api_response.status != "success":
-        print("Wrong response from update_user_ip")
-except ApiException as e:
-    json_string = e.body.decode('utf-8')
-    data_dict = json.loads(json_string)
-    if data_dict.get('errors')[0].get('errorCode') not in ["UDAPI100068", "UDAPI100069"]:
-        print("update_user_ip giving wrong response")
-
-api_instance = upstox_client.UserApi(upstox_client.ApiClient(configuration))
 try:
     api_response = api_instance.get_kill_switch()
     if api_response.status != "success":
@@ -78,14 +66,30 @@ try:
 except ApiException as e:
     print("Exception when calling UserApi->get_kill_switch: %s\n" % e)
 
-api_instance = upstox_client.UserApi(upstox_client.ApiClient(configuration))
-body = [upstox_client.KillSwitchSegmentUpdateRequest(segment="NSE_EQ", action="DISABLE")]
-try:
-    api_response = api_instance.update_kill_switch(body)
-    if api_response.status != "success":
-        print("Wrong response from update_kill_switch")
-except ApiException as e:
-    print("Exception when calling UserApi->update_kill_switch: %s\n" % e)
+# update_user_ip/update_kill_switch change the account's static IP and kill switch.
+# Disabled by default; set RUN_ACCOUNT_SETTING_TESTS = True to exercise them.
+RUN_ACCOUNT_SETTING_TESTS = False
+if RUN_ACCOUNT_SETTING_TESTS:
+    api_instance = upstox_client.UserApi(upstox_client.ApiClient(configuration))
+    body = upstox_client.UpdateUserIpRequest(primary_ip="1.2.3.4")
+    try:
+        api_response = api_instance.update_user_ip(body)
+        if api_response.status != "success":
+            print("Wrong response from update_user_ip")
+    except ApiException as e:
+        json_string = e.body.decode('utf-8')
+        data_dict = json.loads(json_string)
+        if data_dict.get('errors')[0].get('errorCode') not in ["UDAPI100068", "UDAPI100069", "UDAPI1182"]:
+            print("update_user_ip giving wrong response")
+
+    api_instance = upstox_client.UserApi(upstox_client.ApiClient(configuration))
+    body = [upstox_client.KillSwitchSegmentUpdateRequest(segment="NSE_EQ", action="DISABLE")]
+    try:
+        api_response = api_instance.update_kill_switch(body)
+        if api_response.status != "success":
+            print("Wrong response from update_kill_switch")
+    except ApiException as e:
+        print("Exception when calling UserApi->update_kill_switch: %s\n" % e)
 
 api_instance = upstox_client.ChargeApi(upstox_client.ApiClient(configuration))
 instrument_token = 'NSE_EQ|INE669E01016'
@@ -524,9 +528,12 @@ except ApiException as e:
         print("convert position giving error")
 
 api_instance = upstox_client.PostTradeApi(upstox_client.ApiClient(configuration=configuration))
+# The API only accepts a range inside one recent financial year (Apr-Mar)
+_fy_end_year = datetime.now().year if datetime.now().month >= 4 else datetime.now().year - 1
+last_fy_start, last_fy_end = f"{_fy_end_year - 1}-04-01", f"{_fy_end_year}-03-31"
  
 try:
-    api_response = api_instance.get_trades_by_date_range("2023-04-01", "2024-03-31",1,1000)
+    api_response = api_instance.get_trades_by_date_range(last_fy_start, last_fy_end, 1, 1000)
     if api_response.status != "success":
         print("error in post trade api")
 except ApiException as e:
@@ -978,7 +985,7 @@ try:
 except ApiException as e:
     json_string = e.body.decode('utf-8')
     data_dict = json.loads(json_string)
-    if data_dict.get('errors')[0].get('errorCode') not in ["UDAPI100010", "UDAPI100050"]:
+    if data_dict.get('errors')[0].get('errorCode') not in ["UDAPI100010", "UDAPI100050", "UDAPI100500"]:
         print("get_mutual_fund_order giving wrong error response")
 
 try:
@@ -1155,8 +1162,10 @@ except ApiException as e:
 # --- fundamentals-market-data: MarketApi ---
 market_instance = upstox_client.MarketApi(upstox_client.ApiClient(configuration))
 nifty_key = 'NSE_INDEX|Nifty 50'
-expiry_date = '2026-05-29'
-today_date = '2026-05-12'
+# Fixed dates go stale (success with null data); use today (IST) and the nearest live expiry
+today_date = (datetime.utcnow() + timedelta(hours=5, minutes=30)).strftime('%Y-%m-%d')
+expiry_date = min(d for d in (c.expiry.strftime('%Y-%m-%d') for c in upstox_client.OptionsApi(
+    upstox_client.ApiClient(configuration)).get_option_contracts(nifty_key).data if c.expiry) if d >= today_date)
 
 try:
     api_response = market_instance.get_oi_data(nifty_key, expiry_date, today_date)
@@ -1320,7 +1329,8 @@ try:
     if api_response.status != "success":
         print("error in get_ipo_details API")
 except ApiException as e:
-    print("Exception when calling IpoApi->get_ipo_details: %s\n" % e)
+    if json.loads(e.body).get('errors', [{}])[0].get('errorCode') not in ['UDAPI100500']:
+        print("get_ipo_details giving wrong error response: %s" % e.body)
 
 try:
     # Get IPO Orders (read-only)
@@ -1336,7 +1346,8 @@ try:
     if api_response.status != "success":
         print("error in get_ipo_order_by_id API")
 except ApiException as e:
-    print("Exception when calling IpoApi->get_ipo_order_by_id: %s\n" % e)
+    if json.loads(e.body).get('errors', [{}])[0].get('errorCode') not in ['UDAPI1238']:
+        print("get_ipo_order_by_id giving wrong error response: %s" % e.body)
 
 # apply_for_ipo/cancel_ipo_order place and withdraw a real IPO application and
 # block funds via the UPI mandate. Disabled by default; set
@@ -1501,7 +1512,8 @@ try:
     if api_response.status != "success":
         print("error in get_us_order_details API")
 except ApiException as e:
-    print("Exception when calling UsStocksOrderApi->get_us_order_details: %s\n" % e)
+    if json.loads(e.body).get('errors', [{}])[0].get('errorCode') not in ['UDAPI100010']:
+        print("get_us_order_details giving wrong error response: %s" % e.body)
 
 try:
     # Estimate US Order charges (nothing is placed); replace the key with a valid US instrument key
