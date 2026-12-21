@@ -32,7 +32,7 @@ class PortfolioDataFeeder(Feeder):
         ws_url = self.get_websocket_url()
 
         headers = {'Authorization': self.api_client.configuration.auth_settings().get("OAUTH2")[
-            "value"]}
+            "value"], 'User-Agent': self.api_client.user_agent}
         self.ws = websocket.WebSocketApp(ws_url,
                                          header=headers,
                                          on_open=self.on_open,

@@ -37,6 +37,7 @@ setup(
     url="https://github.com/upstox/upstox-python",
     keywords=["Upstox Developer API"],
     install_requires=REQUIRES,
+    extras_require={"brotli": ["brotli"]},
     packages=find_packages(),
     include_package_data=True,
     long_description=long_description,
