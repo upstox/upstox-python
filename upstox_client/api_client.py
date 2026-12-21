@@ -27,7 +27,7 @@ from upstox_client.configuration import Configuration
 import upstox_client.models
 from upstox_client import rest
 
-SDK_VERSION = "2.32.0"
+SDK_VERSION = "2.33.0"
 
 
 class ApiClient(object):
