@@ -42,7 +42,7 @@ class MarketDataFeederV3(Feeder):
         }
         ws_url = "wss://api.upstox.com/v3/feed/market-data-feed"
         headers = {'Authorization': self.api_client.configuration.auth_settings().get("OAUTH2")[
-            "value"]}
+            "value"], 'User-Agent': self.api_client.user_agent}
         self.ws = websocket.WebSocketApp(ws_url,
                                          header=headers,
                                          on_open=self.on_open,

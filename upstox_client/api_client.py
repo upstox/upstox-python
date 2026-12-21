@@ -20,11 +20,14 @@ import tempfile
 
 # python 2 and python 3 compatibility library
 import six
+import urllib3
 from six.moves.urllib.parse import quote
 
 from upstox_client.configuration import Configuration
 import upstox_client.models
 from upstox_client import rest
+
+SDK_VERSION = "2.33.0"
 
 
 class ApiClient(object):
@@ -68,13 +71,17 @@ class ApiClient(object):
         self.pool = ThreadPool()
         self.rest_client = rest.RESTClientObject(configuration)
         self.default_headers = {}
-        if header_name is not None:
-            self.default_headers[header_name] = header_value
         self.cookie = cookie
-        # Set default User-Agent.
-        self.user_agent = 'Swagger-Codegen/1.0.0/python'
+        # Named User-Agent; Cloudflare challenges generic Python clients.
+        self.user_agent = 'upstox-python/' + SDK_VERSION
         self.default_headers["X-Upstox-SDK-Language"] = "python"
-        self.default_headers["X-Upstox-SDK-Version"] = "2.32.0"
+        self.default_headers["X-Upstox-SDK-Version"] = SDK_VERSION
+        # Lists only encodings urllib3 can decode here: br needs the brotli package.
+        self.default_headers["Accept-Encoding"] = urllib3.util.make_headers(
+            accept_encoding=True)["accept-encoding"]
+        # Applied last so a caller's header replaces the SDK default.
+        if header_name is not None:
+            self.set_default_header(header_name, header_value)
 
     def __del__(self):
         try:
@@ -86,13 +93,16 @@ class ApiClient(object):
     @property
     def user_agent(self):
         """User agent for this API client"""
-        return self.default_headers['User-Agent']
+        return next((v for k, v in self.default_headers.items() if k.lower() == 'user-agent'), None)
 
     @user_agent.setter
     def user_agent(self, value):
-        self.default_headers['User-Agent'] = value
+        self.set_default_header('User-Agent', value)
 
     def set_default_header(self, header_name, header_value):
+        # Header names are case-insensitive; drop any other casing so only one is sent.
+        for key in [k for k in self.default_headers if k.lower() == header_name.lower()]:
+            del self.default_headers[key]
         self.default_headers[header_name] = header_value
 
     def __call_api(
