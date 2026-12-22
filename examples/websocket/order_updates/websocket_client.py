@@ -16,8 +16,6 @@ def get_portfolio_stream_feed_authorize(api_version, configuration):
 
 async def fetch_order_updates():
     ssl_context = ssl.create_default_context()
-    ssl_context.check_hostname = False
-    ssl_context.verify_mode = ssl.CERT_NONE
 
     # Configure OAuth2 access token for authorization: OAUTH2
     configuration = upstox_client.Configuration()

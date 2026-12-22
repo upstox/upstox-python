@@ -33,8 +33,6 @@ async def fetch_market_data():
 
     # Create default SSL context
     ssl_context = ssl.create_default_context()
-    ssl_context.check_hostname = False
-    ssl_context.verify_mode = ssl.CERT_NONE
 
     # Get market data feed authorization
     response = get_market_data_feed_authorize_v3()
