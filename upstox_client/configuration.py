@@ -28,8 +28,14 @@ class TypeWithDefault(type):
         cls._default = None
 
     def __call__(cls, *args, **kwargs):
+        # An instance built with explicit arguments must always be constructed
+        # from those arguments. Caching the first instance and returning
+        # shallow copies of it would silently ignore every later call such as
+        # Configuration(sandbox=True).
+        if args or kwargs:
+            return type.__call__(cls, *args, **kwargs)
         if cls._default is None:
-            cls._default = type.__call__(cls, *args, **kwargs)
+            cls._default = type.__call__(cls)
         return copy.copy(cls._default)
 
     def set_default(cls, default):
