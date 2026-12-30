@@ -21,7 +21,7 @@ import ssl
 import certifi
 # python 2 and python 3 compatibility library
 import six
-from six.moves.urllib.parse import urlencode
+from six.moves.urllib.parse import urlencode, unquote
 
 try:
     import urllib3
@@ -83,6 +83,7 @@ class RESTClientObject(object):
 
         # https pool manager
         if configuration.proxy:
+            proxy_url, proxy_headers = _split_proxy_credentials(configuration.proxy)
             self.pool_manager = urllib3.ProxyManager(
                 num_pools=pools_size,
                 maxsize=maxsize,
@@ -90,7 +91,8 @@ class RESTClientObject(object):
                 ca_certs=ca_certs,
                 cert_file=configuration.cert_file,
                 key_file=configuration.key_file,
-                proxy_url=configuration.proxy,
+                proxy_url=proxy_url,
+                proxy_headers=proxy_headers,
                 **addition_pool_args
             )
         else:
@@ -315,3 +317,26 @@ class ApiException(Exception):
             error_message += "HTTP response body: {0}\n".format(self.body)
 
         return error_message
+
+
+def _split_proxy_credentials(proxy):
+    """Split a proxy URL into the URL urllib3 dials and its Proxy-Authorization headers.
+
+    urllib3 does not read credentials out of proxy_url, so a proxy set as
+    http://user:password@host:port would be dialled with the credentials left in
+    the URL and the proxy would answer 407. Pull them out into a header instead.
+    """
+    if '://' not in proxy:
+        return proxy, None
+
+    scheme, _, remainder = proxy.partition('://')
+    if '@' not in remainder:
+        return proxy, None
+
+    credentials, _, host = remainder.rpartition('@')
+    user, _, password = credentials.partition(':')
+
+    return '{scheme}://{host}'.format(scheme=scheme, host=host), urllib3.util.make_headers(
+        proxy_basic_auth='{user}:{password}'.format(
+            user=unquote(user), password=unquote(password)))
+
